@@ -42,8 +42,7 @@ JUN 2020 – PRESENT
 <div class="activity-card">
 
 <h2>
-  Leadership Development Seminar<br>
-  Level 1-2
+  Leadership Development Seminar  
 </h2>
 
 <div class="activity-info">
@@ -53,7 +52,7 @@ JUN 2020 – PRESENT
 </p>
 
 <p>
-  계원예술대학교 파라다이스홀 다목적실
+  계원예술대학교 다목적실
 </p>
 
 </div>
