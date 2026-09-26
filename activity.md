@@ -42,6 +42,28 @@ JUN 2020 – PRESENT
 <div class="activity-card">
 
 <h2>
+  Leadership Development Seminar<br>
+  리더십 역량강화 세미나
+</h2>
+
+<div class="activity-info">
+
+<p>
+  Aug-Oct 2026
+</p>
+
+<p>
+  계원예술대학교 파라다이스홀 다목적실
+</p>
+
+</div>
+
+</div>
+
+
+<div class="activity-card">
+
+<h2>
   Cinema<br>
   집단 상담코칭
 </h2>
