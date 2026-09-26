@@ -43,7 +43,7 @@ JUN 2020 – PRESENT
 
 <h2>
   Leadership Development Seminar<br>
-  리더십 역량강화 세미나
+  Level 1-2
 </h2>
 
 <div class="activity-info">
