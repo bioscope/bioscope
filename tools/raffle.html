@@ -1231,7 +1231,7 @@
       canvas.classList.add('turbo');
       playWhoosh();
 
-      const totalSteps = isFinal ? 20 : 15;
+      const totalSteps = isFinal ? 30 : 20;
       const poolSnapshot = [...balls];
 
       const startShuffle = setTimeout(() => {
@@ -1245,7 +1245,7 @@
         let elapsed = 0;
         for (let step = 0; step < totalSteps; step++) {
           const progress = step / totalSteps;
-          const interval = Math.round(180 + Math.pow(progress, 2.0) * 450);
+          const interval = Math.round(140 + Math.pow(progress, 2.0) * 340);
           elapsed += interval;
 
           const t = setTimeout(() => {
