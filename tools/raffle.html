@@ -44,6 +44,7 @@
     .top-toggles {
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .pill-btn {
       background: rgba(30, 41, 59, 0.9);
@@ -58,6 +59,17 @@
     .pill-btn.active {
       border-color: #38bdf8;
       color: #38bdf8;
+    }
+    .pill-btn.recording {
+      background: rgba(220, 38, 38, 0.25);
+      border-color: #f87171;
+      color: #fca5a5;
+      animation: recPulse 1.2s infinite;
+    }
+
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(248, 113, 113, 0); }
     }
 
     .container {
@@ -478,6 +490,7 @@
     <div class="top-toggles">
       <button class="pill-btn active" id="soundToggleBtn">🔊 사운드 ON</button>
       <button class="pill-btn active" id="tensionToggleBtn">🔥 쫄깃 연출 ON</button>
+      <button class="pill-btn" id="recordToggleBtn">🎥 화면 녹화</button>
     </div>
   </div>
 
@@ -540,8 +553,8 @@
       </div>
 
       <p class="helper-text">
-        • <strong>총 인원</strong> 수만큼 1번부터 공이 생성됩니다.<br />
-        • 명단 적용 시 이름 수에 맞춰 총 인원이 자동 설정되며, 이후 총 인원을 직접 수정해도 반영됩니다.<br />
+        • <strong>총 인원</strong> 수만큼 1번부터 공이 생성되며, 10개 단위로 무지개 색상이 순환합니다.<br />
+        • <strong>화면 녹화</strong>를 누르면 브라우저 공유 창에서 탭/창/화면을 고른 뒤 녹화하고, 다시 누르면 파일로 저장됩니다.<br />
         • 마지막 추첨 인원은 황금빛 특별 연출과 폭죽이 터집니다!
       </p>
     </div>
@@ -550,7 +563,7 @@
     <div class="panel">
       <div class="panel-header">
         <span class="panel-title">🏆 당첨 순번 보드</span>
-        <span class="panel-badge" id="countBadge">0 / 33명 완료</span>
+        <span class="panel-badge" id="countBadge">0명 완료</span>
       </div>
 
       <div class="result-list" id="resultList">
@@ -579,6 +592,7 @@
     const numberModeBtn = document.getElementById('numberModeBtn');
     const soundToggleBtn = document.getElementById('soundToggleBtn');
     const tensionToggleBtn = document.getElementById('tensionToggleBtn');
+    const recordToggleBtn = document.getElementById('recordToggleBtn');
 
     const headcountInput = document.getElementById('headcountInput');
     const targetInput = document.getElementById('targetInput');
@@ -612,7 +626,12 @@
     let swirlDir = 1;
     let activeDraw = null;
 
-    // 공 개수에 맞춰 반지름 자동 조정 (200개 기준에서도 여백 확보)
+    // 화면 녹화 상태
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let captureStream = null;
+    let isRecording = false;
+
     function getBallRadius() {
       const count = balls.length || participants.length || 70;
       if (count <= 70) return 13;
@@ -701,7 +720,7 @@
     resizeConfetti();
 
     function launchConfetti(count = 90) {
-      const colors = ['#facc15', '#38bdf8', '#f87171', '#4ade80', '#c084fc', '#fb923c'];
+      const colors = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#6366f1', '#a855f7'];
       for (let i = 0; i < count; i++) {
         confettis.push({
           x: window.innerWidth * (0.2 + Math.random() * 0.6),
@@ -798,34 +817,38 @@
         .filter(Boolean);
     }
 
-    // 10개 단위로 색상이 계속 반복되도록 순환
-    const BALL_GRADIENTS = [
-      ['#ffffff', '#facc15'], // 1~10 (노랑)
-      ['#ffffff', '#38bdf8'], // 11~20 (하늘)
-      ['#ffffff', '#f87171'], // 21~30 (빨강)
-      ['#ffffff', '#4ade80'], // 31~40 (초록)
-      ['#ffffff', '#c084fc']  // 41~50 (보라)
+    // 빨주노초파남보 (10개 단위 순환)
+    const RAINBOW_GRADIENTS = [
+      ['#ffffff', '#ef4444'], // 빨강 (1~10)
+      ['#ffffff', '#f97316'], // 주황 (11~20)
+      ['#ffffff', '#facc15'], // 노랑 (21~30)
+      ['#ffffff', '#22c55e'], // 초록 (31~40)
+      ['#ffffff', '#3b82f6'], // 파랑 (41~50)
+      ['#ffffff', '#6366f1'], // 남색 (51~60)
+      ['#ffffff', '#a855f7']  // 보라 (61~70)
     ];
 
-    const BALL_SOLID_COLORS = [
-      '#fde047', // 1~10
-      '#7dd3fc', // 11~20
-      '#fca5a5', // 21~30
-      '#86efac', // 31~40
-      '#d8b4fe'  // 41~50
+    const RAINBOW_SOLID_COLORS = [
+      '#fca5a5', // 빨강
+      '#fdba74', // 주황
+      '#fde047', // 노랑
+      '#86efac', // 초록
+      '#93c5fd', // 파랑
+      '#a5b4fc', // 남색
+      '#d8b4fe'  // 보라
     ];
 
-    function getColorGroupIndex(num) {
+    function getRainbowIndex(num) {
       const group = Math.floor((Math.max(1, num) - 1) / 10);
-      return group % BALL_GRADIENTS.length;
+      return group % RAINBOW_GRADIENTS.length;
     }
 
     function getBallGradient(num) {
-      return BALL_GRADIENTS[getColorGroupIndex(num)];
+      return RAINBOW_GRADIENTS[getRainbowIndex(num)];
     }
 
     function getBallSolidColor(num) {
-      return BALL_SOLID_COLORS[getColorGroupIndex(num)];
+      return RAINBOW_SOLID_COLORS[getRainbowIndex(num)];
     }
 
     function clampCount(val, fallback = 70) {
@@ -1208,7 +1231,7 @@
       canvas.classList.add('turbo');
       playWhoosh();
 
-      const totalSteps = isFinal ? 18 : 13;
+      const totalSteps = isFinal ? 14 : 10;
       const poolSnapshot = [...balls];
 
       const startShuffle = setTimeout(() => {
@@ -1222,7 +1245,7 @@
         let elapsed = 0;
         for (let step = 0; step < totalSteps; step++) {
           const progress = step / totalSteps;
-          const interval = Math.round(55 + Math.pow(progress, 2.1) * 195);
+          const interval = Math.round(140 + Math.pow(progress, 2.0) * 340);
           elapsed += interval;
 
           const t = setTimeout(() => {
@@ -1238,9 +1261,9 @@
 
         const revealTimer = setTimeout(() => {
           finalizeWinner(drawState);
-        }, elapsed + 260);
+        }, elapsed + 560);
         drawState.timeouts.push(revealTimer);
-      }, 550);
+      }, 1050);
 
       drawState.timeouts.push(startShuffle);
     }
@@ -1248,7 +1271,7 @@
     function renderResults() {
       const target = parseInt(targetInput.value, 10) || 33;
       const isNameMode = parseNames(rosterTextarea.value).length > 0;
-      countBadge.textContent = `${pickedList.length} / ${target}명 완료`;
+      countBadge.textContent = `${pickedList.length}명 완료`;
 
       if (pickedList.length === 0) {
         resultList.innerHTML = '<div class="empty-msg">아직 뽑힌 참가자가 없습니다.</div>';
@@ -1290,6 +1313,95 @@
         autoBtn.textContent = '자동 연속 추첨';
       }
     }
+
+    // 화면 녹화 시작 / 중지 및 다운로드
+    function cleanupRecordingStream() {
+      if (captureStream) {
+        captureStream.getTracks().forEach(track => track.stop());
+        captureStream = null;
+      }
+      mediaRecorder = null;
+      isRecording = false;
+      recordToggleBtn.textContent = '🎥 화면 녹화';
+      recordToggleBtn.classList.remove('recording');
+    }
+
+    function downloadRecordedVideo(chunks) {
+      if (!chunks || chunks.length === 0) return;
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+      a.href = url;
+      a.download = `raffle_${stamp}.webm`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function toggleScreenRecording() {
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === 'undefined') {
+        alert('현재 브라우저에서는 화면 녹화 기능을 지원하지 않습니다.');
+        return;
+      }
+
+      try {
+        captureStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 60 } },
+          audio: true
+        });
+
+        recordedChunks = [];
+        const options = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? { mimeType: 'video/webm;codecs=vp9,opus' }
+          : (MediaRecorder.isTypeSupported('video/webm') ? { mimeType: 'video/webm' } : undefined);
+
+        mediaRecorder = options
+          ? new MediaRecorder(captureStream, options)
+          : new MediaRecorder(captureStream);
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            recordedChunks.push(event.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          const chunksToSave = [...recordedChunks];
+          recordedChunks = [];
+          cleanupRecordingStream();
+          downloadRecordedVideo(chunksToSave);
+        };
+
+        // 브라우저 상단에서 "공유 중지"를 직접 누른 경우 대응
+        captureStream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+          } else {
+            cleanupRecordingStream();
+          }
+        });
+
+        mediaRecorder.start(250);
+        isRecording = true;
+        recordToggleBtn.textContent = '⏹ 녹화 중지 & 저장';
+        recordToggleBtn.classList.add('recording');
+      } catch (err) {
+        cleanupRecordingStream();
+        if (err && err.name !== 'NotAllowedError') {
+          alert('화면 녹화를 시작할 수 없습니다: ' + (err.message || err));
+        }
+      }
+    }
+
+    recordToggleBtn.addEventListener('click', toggleScreenRecording);
 
     drawBtn.addEventListener('click', startDrawSequence);
     suspenseOverlay.addEventListener('click', () => {
