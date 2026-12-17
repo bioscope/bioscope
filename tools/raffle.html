@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>복권식 소용돌이 탁구공 추첨기</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #090d16 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px;
+      overflow-x: hidden;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .title-area h1 {
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .title-area p {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-top: 3px;
+    }
+
+    .top-toggles {
+      display: flex;
+      gap: 8px;
+    }
+    .pill-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.72fr 0.92fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1050px) {
+      .container { grid-template-columns: 1fr 1fr; }
+      .roster-panel { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 720px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .machine-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .chute-pipe {
+      width: 74px;
+      height: 36px;
+      background: linear-gradient(90deg, #1e293b, #475569, #1e293b);
+      border: 3px solid #38bdf8;
+      border-bottom: none;
+      border-radius: 14px 14px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+      box-shadow: 0 -4px 18px rgba(56, 189, 248, 0.35);
+    }
+    .chute-pipe::after {
+      content: 'OUT';
+      font-size: 0.65rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: #38bdf8;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      max-width: 390px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: -4px;
+    }
+
+    canvas#drumCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 45%, rgba(30, 58, 138, 0.28), rgba(9, 13, 22, 0.95));
+      border: 8px solid #38bdf8;
+      box-shadow: inset 0 0 45px rgba(56, 189, 248, 0.25), 0 14px 36px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    canvas#drumCanvas.turbo {
+      border-color: #f59e0b;
+      box-shadow: inset 0 0 60px rgba(245, 158, 11, 0.45), 0 0 32px rgba(245, 158, 11, 0.45);
+    }
+
+    .suspense-overlay {
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.94) 55%, rgba(15, 23, 42, 0.72) 100%);
+      border: 2px solid rgba(250, 204, 21, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.85);
+      transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 5;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
+    }
+    .suspense-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+    .suspense-tag {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #facc15;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .suspense-ball {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #facc15);
+      color: #090d16;
+      font-size: 2rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 28px rgba(250, 204, 21, 0.55);
+      margin-bottom: 10px;
+      transition: transform 0.12s ease;
+    }
+    .suspense-ball.reveal-pop {
+      animation: winnerPop 0.5s cubic-bezier(0.18, 1.4, 0.4, 1);
+    }
+    .suspense-name {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #ffffff;
+      max-width: 210px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suspense-hint {
+      margin-top: 8px;
+      font-size: 0.74rem;
+      color: #94a3b8;
+    }
+
+    @keyframes winnerPop {
+      0% { transform: scale(0.5) rotate(-15deg); }
+      60% { transform: scale(1.25) rotate(6deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    .picked-banner {
+      margin-top: 14px;
+      width: 100%;
+      background: #090d16;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 74px;
+    }
+
+    .picked-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .picked-rank {
+      font-size: 0.84rem;
+      color: #38bdf8;
+      font-weight: 800;
+    }
+    .picked-desc {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .picked-ball-display {
+      flex-shrink: 0;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #f59e0b);
+      color: #090d16;
+      font-weight: 900;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.45);
+    }
+
+    .controls {
+      margin-top: 14px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 0.75fr;
+      gap: 9px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 10px;
+      font-size: 0.94rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-draw {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(234, 88, 12, 0.45);
+    }
+    .btn-auto {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .btn-reset {
+      background: #090d16;
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .settings-row {
+      margin-top: 12px;
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+    .settings-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #090d16;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .settings-row input {
+      width: 56px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #fff;
+      border-radius: 6px;
+      padding: 3px 5px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .settings-row input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      gap: 8px;
+    }
+    .panel-title { font-size: 1.05rem; font-weight: 800; }
+    .panel-badge { font-size: 0.84rem; color: #38bdf8; font-weight: 800; white-space: nowrap; }
+
+    textarea {
+      width: 100%;
+      height: 310px;
+      background: #090d16;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      resize: vertical;
+      font-family: inherit;
+    }
+    textarea:focus { outline: none; border-color: #38bdf8; }
+
+    .roster-actions {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
+    }
+    .btn-apply { background: #10b981; color: #052e16; padding: 10px; font-size: 0.88rem; }
+    .btn-number-mode {
+      background: #090d16;
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 10px;
+      font-size: 0.85rem;
+    }
+
+    .helper-text {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .result-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 415px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .result-item {
+      background: #090d16;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 11px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      animation: slideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .result-item.latest {
+      border-color: #f59e0b;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), #090d16);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
+    }
+    .result-item.final-slot {
+      border-color: #facc15;
+      background: linear-gradient(90deg, rgba(250, 204, 21, 0.25), #090d16);
+    }
+
+    .result-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .order-badge {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      font-weight: 800;
+      min-width: 38px;
+    }
+    .result-item.final-slot .order-badge { color: #facc15; }
+
+    .result-name {
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .result-sub { font-size: 0.76rem; color: #94a3b8; }
+
+    .mini-ball {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-weight: 900;
+      font-size: 0.86rem;
+      color: #090d16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board-footer { margin-top: 12px; }
+    .btn-copy {
+      width: 100%;
+      background: #090d16;
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 10px;
+      font-size: 0.9rem;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: #64748b;
+      padding: 85px 10px;
+      font-size: 0.92rem;
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(14px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="top-bar">
+    <div class="title-area">
+      <h1>🎱 복권식 소용돌이 탁구공 추첨기</h1>
+      <p>하단 에어 바람 + 통 안 소용돌이 회전 (단축키: <strong>Space</strong> 뽑기 / 즉시 공개)</p>
+    </div>
+    <div class="top-toggles">
+      <button class="pill-btn active" id="soundToggleBtn">🔊 사운드 ON</button>
+      <button class="pill-btn active" id="tensionToggleBtn">🔥 쫄깃 연출 ON</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- 1열: 추첨통 -->
+    <div class="panel machine-wrap">
+      <div class="chute-pipe"></div>
+      <div class="canvas-box">
+        <canvas id="drumCanvas" width="390" height="390"></canvas>
+
+        <div class="suspense-overlay" id="suspenseOverlay">
+          <div class="suspense-tag" id="suspenseTag">에어 바람 가동 중...</div>
+          <div class="suspense-ball" id="suspenseBall">?</div>
+          <div class="suspense-name" id="suspenseName">두근두근...</div>
+          <div class="suspense-hint" id="suspenseHint">클릭 또는 Space로 즉시 공개</div>
+        </div>
+      </div>
+
+      <div class="picked-banner">
+        <div class="picked-info">
+          <span class="picked-rank" id="statusLabel">추첨 대기 중</span>
+          <span class="picked-desc" id="statusDesc">'공 1개 뽑기'를 눌러 시작하세요.</span>
+        </div>
+        <div class="picked-ball-display" id="latestBall">-</div>
+      </div>
+
+      <div class="controls">
+        <button class="btn-draw" id="drawBtn">🔥 공 1개 뽑기</button>
+        <button class="btn-auto" id="autoBtn">자동 연속 추첨</button>
+        <button class="btn-reset" id="resetBtn">초기화</button>
+      </div>
+
+      <div class="settings-row">
+        <label>
+          전체 공
+          <input type="number" id="totalInput" value="70" min="2" max="300" />
+        </label>
+        <label>
+          총 인원
+          <input type="number" id="headcountInput" value="70" min="2" max="300" />
+        </label>
+        <label>
+          뽑을 인원
+          <input type="number" id="targetInput" value="33" min="1" max="300" />
+        </label>
+      </div>
+    </div>
+
+    <!-- 2열: 참가자 명단 입력 -->
+    <div class="panel roster-panel">
+      <div class="panel-header">
+        <span class="panel-title">📝 참가자 명단</span>
+        <span class="panel-badge" id="rosterCountBadge">번호 모드 (70명)</span>
+      </div>
+
+      <textarea
+        id="rosterTextarea"
+        placeholder="한 줄에 한 명씩 이름을 붙여넣으세요.&#10;(쉼표 , 로 구분해도 인식합니다)&#10;&#10;예시:&#10;김민수&#10;이서연&#10;박지훈&#10;..."
+      ></textarea>
+
+      <div class="roster-actions">
+        <button class="btn-apply" id="applyRosterBtn">명단 적용하기</button>
+        <button class="btn-number-mode" id="numberModeBtn">1~70 번호 모드</button>
+      </div>
+
+      <p class="helper-text">
+        • <strong>총 인원</strong>을 직접 입력해 전체 인원수를 맞출 수 있습니다.<br />
+        • 명단 적용 시 이름 수에 맞춰 총 인원·공 수가 자동 반영되며, 이후 총 인원을 수정해도 즉시 반영됩니다.<br />
+        • 마지막 목표 인원(예: <strong>33번째 막차</strong>)은 황금빛 특별 연출과 폭죽이 터집니다!
+      </p>
+    </div>
+
+    <!-- 3열: 추첨 순서 기록 -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🏆 당첨 순번 보드</span>
+        <span class="panel-badge" id="countBadge">0 / 33명 완료</span>
+      </div>
+
+      <div class="result-list" id="resultList">
+        <div class="empty-msg">아직 뽑힌 참가자가 없습니다.</div>
+      </div>
+
+      <div class="board-footer">
+        <button class="btn-copy" id="copyBtn">📋 결과 텍스트 복사하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pingpong_lottery_roster_v3';
+
+    const canvas = document.getElementById('drumCanvas');
+    const ctx = canvas.getContext('2d');
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const cctx = confettiCanvas.getContext('2d');
+
+    const drawBtn = document.getElementById('drawBtn');
+    const autoBtn = document.getElementById('autoBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const applyRosterBtn = document.getElementById('applyRosterBtn');
+    const numberModeBtn = document.getElementById('numberModeBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const tensionToggleBtn = document.getElementById('tensionToggleBtn');
+
+    const totalInput = document.getElementById('totalInput');
+    const headcountInput = document.getElementById('headcountInput');
+    const targetInput = document.getElementById('targetInput');
+    const rosterTextarea = document.getElementById('rosterTextarea');
+    const rosterCountBadge = document.getElementById('rosterCountBadge');
+
+    const suspenseOverlay = document.getElementById('suspenseOverlay');
+    const suspenseTag = document.getElementById('suspenseTag');
+    const suspenseBall = document.getElementById('suspenseBall');
+    const suspenseName = document.getElementById('suspenseName');
+    const suspenseHint = document.getElementById('suspenseHint');
+
+    const statusLabel = document.getElementById('statusLabel');
+    const statusDesc = document.getElementById('statusDesc');
+    const latestBall = document.getElementById('latestBall');
+    const countBadge = document.getElementById('countBadge');
+    const resultList = document.getElementById('resultList');
+
+    const CENTER = canvas.width / 2;
+    const DRUM_RADIUS = CENTER - 10;
+    const BALL_RADIUS = 13;
+
+    let participants = [];
+    let balls = [];
+    let windParticles = [];
+    let pickedList = [];
+    let autoTimer = null;
+
+    let soundOn = true;
+    let tensionOn = true;
+    let turboMode = false;
+    let swirlDir = 1;
+    let activeDraw = null;
+
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTick(pitch = 520) {
+      if (!soundOn) return;
+      try {
+        const ac = getAudioCtx();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(pitch, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(180, ac.currentTime + 0.055);
+        gain.gain.setValueAtTime(0.14, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.06);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.065);
+      } catch {}
+    }
+
+    function playWhoosh() {
+      if (!soundOn) return;
+      try {
+        const ac = getAudioCtx();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(520, ac.currentTime + 0.48);
+        gain.gain.setValueAtTime(0.1, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.52);
+      } catch {}
+    }
+
+    function playWinFanfare(isFinal = false) {
+      if (!soundOn) return;
+      try {
+        const ac = getAudioCtx();
+        const notes = isFinal
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+          : [523.25, 659.25, 783.99, 1046.5];
+
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          const start = ac.currentTime + idx * 0.075;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.18, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + (idx === notes.length - 1 ? 0.55 : 0.2));
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(start);
+          osc.stop(start + 0.6);
+        });
+      } catch {}
+    }
+
+    let confettis = [];
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti(count = 90) {
+      const colors = ['#facc15', '#38bdf8', '#f87171', '#4ade80', '#c084fc', '#fb923c'];
+      for (let i = 0; i < count; i++) {
+        confettis.push({
+          x: window.innerWidth * (0.2 + Math.random() * 0.6),
+          y: window.innerHeight * 0.35,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -6 - Math.random() * 10,
+          size: 6 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          life: 110 + Math.random() * 40
+        });
+      }
+    }
+
+    function updateConfetti() {
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      for (let i = confettis.length - 1; i >= 0; i--) {
+        const p = confettis[i];
+        p.vy += 0.32;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        p.life -= 1;
+
+        cctx.save();
+        cctx.translate(p.x, p.y);
+        cctx.rotate(p.rot);
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        cctx.restore();
+
+        if (p.life <= 0) confettis.splice(i, 1);
+      }
+    }
+
+    function initWindParticles() {
+      windParticles = Array.from({ length: 28 }, () => resetWindParticle({}));
+    }
+
+    function resetWindParticle(p) {
+      p.x = CENTER + (Math.random() - 0.5) * 70;
+      p.y = CENTER + DRUM_RADIUS - 12 - Math.random() * 25;
+      p.vx = (Math.random() - 0.5) * 1.4;
+      p.vy = -(3.5 + Math.random() * 4.5);
+      p.alpha = 0.25 + Math.random() * 0.45;
+      p.len = 10 + Math.random() * 14;
+      return p;
+    }
+
+    function updateWindParticles() {
+      const boost = turboMode ? 1.85 : 1.0;
+      for (const p of windParticles) {
+        const dx = p.x - CENTER;
+        const dy = p.y - CENTER;
+        const dist = Math.hypot(dx, dy) || 1;
+        p.vy -= 0.14 * boost;
+        p.vx += (-dy / dist) * 0.16 * swirlDir * boost;
+        p.vy += (dx / dist) * 0.16 * swirlDir * boost;
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.012 * boost;
+
+        if (p.alpha <= 0 || dist > DRUM_RADIUS - 6 || p.y < CENTER - DRUM_RADIUS + 8) {
+          resetWindParticle(p);
+        }
+      }
+    }
+
+    function drawWindParticles() {
+      ctx.save();
+      for (const p of windParticles) {
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        const tailX = p.x - (p.vx / speed) * p.len;
+        const tailY = p.y - (p.vy / speed) * p.len;
+
+        ctx.strokeStyle = turboMode
+          ? `rgba(251, 191, 36, ${Math.max(0, p.alpha)})`
+          : `rgba(125, 211, 252, ${Math.max(0, p.alpha * 0.75)})`;
+        ctx.lineWidth = turboMode ? 2.2 : 1.6;
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function parseNames(rawText) {
+      return rawText
+        .split(/[\n,]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function getBallGradient(num) {
+      if (num <= 14) return ['#ffffff', '#facc15'];
+      if (num <= 28) return ['#ffffff', '#38bdf8'];
+      if (num <= 42) return ['#ffffff', '#f87171'];
+      if (num <= 56) return ['#ffffff', '#4ade80'];
+      return ['#ffffff', '#c084fc'];
+    }
+
+    function getBallSolidColor(num) {
+      if (num <= 14) return '#fde047';
+      if (num <= 28) return '#7dd3fc';
+      if (num <= 42) return '#fca5a5';
+      if (num <= 56) return '#86efac';
+      return '#d8b4fe';
+    }
+
+    function clampCount(val, fallback = 70) {
+      const parsed = parseInt(val, 10);
+      if (Number.isNaN(parsed)) return fallback;
+      return Math.max(2, Math.min(300, parsed));
+    }
+
+    function syncParticipantsFromUI(options = {}) {
+      const {
+        syncFromNames = false,
+        sourceField = null
+      } = options;
+
+      const names = parseNames(rosterTextarea.value);
+      localStorage.setItem(STORAGE_KEY, rosterTextarea.value);
+
+      let count;
+      if (syncFromNames && names.length > 0) {
+        count = clampCount(names.length, 70);
+      } else if (sourceField === 'headcount') {
+        count = clampCount(headcountInput.value, 70);
+      } else if (sourceField === 'total') {
+        count = clampCount(totalInput.value, 70);
+      } else {
+        count = clampCount(headcountInput.value || totalInput.value, 70);
+      }
+
+      totalInput.value = count;
+      headcountInput.value = count;
+
+      const currentTarget = parseInt(targetInput.value, 10) || 33;
+      targetInput.max = count;
+      if (currentTarget > count) {
+        targetInput.value = count;
+      }
+
+      participants = [];
+      for (let i = 1; i <= count; i++) {
+        participants.push({
+          num: i,
+          name: names[i - 1] || `${i}번`
+        });
+      }
+
+      if (names.length > 0) {
+        rosterCountBadge.textContent = `총 ${count}명 (명단 ${names.length}명)`;
+      } else {
+        rosterCountBadge.textContent = `총 ${count}명 (번호 모드)`;
+      }
+    }
+
+    function cancelActiveDraw() {
+      if (activeDraw) {
+        activeDraw.timeouts.forEach(clearTimeout);
+        activeDraw = null;
+      }
+      turboMode = false;
+      canvas.classList.remove('turbo');
+      suspenseOverlay.classList.remove('show');
+    }
+
+    function initDrum() {
+      stopAuto();
+      cancelActiveDraw();
+
+      const total = participants.length;
+      let target = parseInt(targetInput.value, 10) || 33;
+      if (target < 1) target = 1;
+      if (target > total) target = total;
+      targetInput.max = total;
+      targetInput.value = target;
+
+      balls = [];
+      pickedList = [];
+      swirlDir = Math.random() < 0.5 ? 1 : -1;
+
+      for (const p of participants) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.random() * (DRUM_RADIUS - BALL_RADIUS * 2.2);
+        const tx = -Math.sin(angle) * swirlDir;
+        const ty = Math.cos(angle) * swirlDir;
+        const swirlSpeed = 4.2 + Math.random() * 2.4;
+
+        balls.push({
+          num: p.num,
+          name: p.name,
+          x: CENTER + Math.cos(angle) * dist,
+          y: CENTER + Math.sin(angle) * dist,
+          vx: tx * swirlSpeed + (Math.random() - 0.5) * 1.5,
+          vy: ty * swirlSpeed - 1.5,
+          trail: []
+        });
+      }
+
+      initWindParticles();
+
+      statusLabel.textContent = '추첨 대기 중';
+      statusDesc.textContent = `총 인원 ${total}명 중 ${target}명을 순서대로 뽑습니다.`;
+      latestBall.textContent = '-';
+      latestBall.style.background = 'radial-gradient(circle at 30% 30%, #ffffff, #f59e0b)';
+      drawBtn.disabled = false;
+      autoBtn.disabled = false;
+      renderResults();
+    }
+
+    function updatePhysics() {
+      const windBoost = turboMode ? 2.15 : 1.0;
+      const maxSpeed = turboMode ? 13.5 : 8.2;
+      const minSpeed = turboMode ? 4.5 : 2.8;
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        const dx = b.x - CENTER;
+        const dy = b.y - CENTER;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const tx = -ny * swirlDir;
+        const ty = nx * swirlDir;
+
+        b.vy += 0.13;
+
+        const nozzleDist = Math.abs(b.x - CENTER);
+        if (b.y > CENTER + DRUM_RADIUS * 0.15) {
+          const centerFactor = nozzleDist < 65 ? 1.35 : 0.85;
+          b.vy -= (0.48 + Math.random() * 0.45) * windBoost * centerFactor;
+          b.vx += (CENTER - b.x) * 0.004 * windBoost;
+        }
+
+        const swirlForce = (turboMode ? 0.34 : 0.2) * (dist / DRUM_RADIUS + 0.35);
+        b.vx += tx * swirlForce;
+        b.vy += ty * swirlForce;
+
+        const speed = Math.hypot(b.vx, b.vy);
+        if (speed < minSpeed) {
+          b.vx *= 1.12;
+          b.vy *= 1.12;
+        } else if (speed > maxSpeed) {
+          b.vx *= 0.91;
+          b.vy *= 0.91;
+        }
+
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > (turboMode ? 6 : 4)) {
+          b.trail.shift();
+        }
+
+        b.x += b.vx;
+        b.y += b.vy;
+
+        const afterDx = b.x - CENTER;
+        const afterDy = b.y - CENTER;
+        const afterDist = Math.hypot(afterDx, afterDy);
+        const maxDist = DRUM_RADIUS - BALL_RADIUS;
+
+        if (afterDist > maxDist) {
+          const wnx = afterDx / afterDist;
+          const wny = afterDy / afterDist;
+          b.x = CENTER + wnx * maxDist;
+          b.y = CENTER + wny * maxDist;
+
+          const dot = b.vx * wnx + b.vy * wny;
+          b.vx -= 1.85 * dot * wnx;
+          b.vy -= 1.85 * dot * wny;
+
+          b.vx += -wny * swirlDir * 0.65 * windBoost;
+          b.vy += wnx * swirlDir * 0.65 * windBoost;
+        }
+      }
+
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          const b1 = balls[i];
+          const b2 = balls[j];
+          const dx = b2.x - b1.x;
+          const dy = b2.y - b1.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = BALL_RADIUS * 2;
+
+          if (dist > 0 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) / 2;
+
+            b1.x -= nx * overlap;
+            b1.y -= ny * overlap;
+            b2.x += nx * overlap;
+            b2.y += ny * overlap;
+
+            const dvx = b2.vx - b1.vx;
+            const dvy = b2.vy - b1.vy;
+            const impact = dvx * nx + dvy * ny;
+            if (impact < 0) {
+              b1.vx += impact * nx;
+              b1.vy += impact * ny;
+              b2.vx -= impact * nx;
+              b2.vy -= impact * ny;
+            }
+          }
+        }
+      }
+    }
+
+    function drawDrum() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.strokeStyle = turboMode ? 'rgba(251, 191, 36, 0.22)' : 'rgba(56, 189, 248, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([10, 12]);
+      ctx.beginPath();
+      ctx.arc(CENTER, CENTER, DRUM_RADIUS * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      const blowerGrad = ctx.createRadialGradient(
+        CENTER,
+        CENTER + DRUM_RADIUS - 4,
+        4,
+        CENTER,
+        CENTER + DRUM_RADIUS - 4,
+        68
+      );
+      blowerGrad.addColorStop(0, turboMode ? 'rgba(251, 191, 36, 0.55)' : 'rgba(56, 189, 248, 0.35)');
+      blowerGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = blowerGrad;
+      ctx.beginPath();
+      ctx.arc(CENTER, CENTER + DRUM_RADIUS - 4, 68, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = turboMode ? '#f59e0b' : '#38bdf8';
+      ctx.fillRect(CENTER - 22, canvas.height - 10, 44, 10);
+      ctx.restore();
+
+      drawWindParticles();
+
+      for (const b of balls) {
+        if (b.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = turboMode ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = BALL_RADIUS * 1.1;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(b.trail[0].x, b.trail[0].y);
+          for (let k = 1; k < b.trail.length; k++) {
+            ctx.lineTo(b.trail[k].x, b.trail[k].y);
+          }
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const [c1, c2] = getBallGradient(b.num);
+        const grad = ctx.createRadialGradient(
+          b.x - BALL_RADIUS * 0.35,
+          b.y - BALL_RADIUS * 0.35,
+          2,
+          b.x,
+          b.y,
+          BALL_RADIUS
+        );
+        grad.addColorStop(0, c1);
+        grad.addColorStop(1, c2);
+
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, BALL_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.stroke();
+
+        ctx.fillStyle = '#090d16';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(b.num, b.x, b.y + 0.5);
+      }
+    }
+
+    function loop() {
+      updatePhysics();
+      updateWindParticles();
+      drawDrum();
+      updateConfetti();
+      requestAnimationFrame(loop);
+    }
+
+    function finalizeWinner(drawState) {
+      if (!drawState || drawState.finished) return;
+      drawState.finished = true;
+      drawState.timeouts.forEach(clearTimeout);
+
+      const { winner, order, target, isFinal } = drawState;
+      const isNameMode = parseNames(rosterTextarea.value).length > 0;
+
+      const idx = balls.findIndex(b => b.num === winner.num);
+      if (idx !== -1) balls.splice(idx, 1);
+      pickedList.push(winner);
+
+      if (Math.random() < 0.35) swirlDir *= -1;
+
+      turboMode = false;
+      canvas.classList.remove('turbo');
+
+      suspenseTag.textContent = isFinal
+        ? `🎉 마지막 ${order}번째 막차 확정!`
+        : `✨ ${order}번째 당첨 확정!`;
+      suspenseBall.textContent = winner.num;
+      suspenseBall.style.background = `radial-gradient(circle at 30% 30%, #ffffff, ${getBallSolidColor(winner.num)})`;
+      suspenseBall.classList.remove('reveal-pop');
+      void suspenseBall.offsetWidth;
+      suspenseBall.classList.add('reveal-pop');
+      suspenseName.textContent = isNameMode ? `${winner.name} (${winner.num}번)` : `${winner.num}번 공`;
+      suspenseHint.textContent = isFinal ? '모든 추첨이 완료되었습니다!' : '잠시 후 통 화면으로 돌아갑니다';
+
+      playWinFanfare(isFinal);
+      if (isFinal) launchConfetti(120);
+
+      statusLabel.textContent = isFinal ? `🏆 마지막 ${order}번째 당첨!` : `${order}번째 당첨!`;
+      statusDesc.textContent = isNameMode ? `${winner.name} (${winner.num}번 공)` : `${winner.num}번 공`;
+      latestBall.textContent = winner.num;
+      latestBall.style.background = `radial-gradient(circle at 30% 30%, #ffffff, ${getBallSolidColor(winner.num)})`;
+
+      renderResults();
+
+      const hideDelay = autoTimer ? 550 : (isFinal ? 1800 : 1050);
+      const t = setTimeout(() => {
+        if (activeDraw === drawState) {
+          suspenseOverlay.classList.remove('show');
+          activeDraw = null;
+        }
+        if (pickedList.length >= target || balls.length === 0) {
+          drawBtn.disabled = true;
+          autoBtn.disabled = true;
+          stopAuto();
+        } else if (!autoTimer) {
+          drawBtn.disabled = false;
+        }
+      }, hideDelay);
+      drawState.timeouts.push(t);
+    }
+
+    function startDrawSequence() {
+      if (activeDraw && !activeDraw.finished) {
+        finalizeWinner(activeDraw);
+        return;
+      }
+
+      const target = parseInt(targetInput.value, 10) || 33;
+      if (pickedList.length >= target || balls.length === 0) {
+        stopAuto();
+        return;
+      }
+
+      const array = new Uint32Array(1);
+      window.crypto.getRandomValues(array);
+      const randomIndex = array[0] % balls.length;
+      const winner = balls[randomIndex];
+
+      const order = pickedList.length + 1;
+      const isFinal = order === target || balls.length === 1;
+      const isNameMode = parseNames(rosterTextarea.value).length > 0;
+
+      const drawState = {
+        winner,
+        order,
+        target,
+        isFinal,
+        timeouts: [],
+        finished: false
+      };
+      activeDraw = drawState;
+
+      const useTension = tensionOn && !autoTimer;
+      if (!useTension) {
+        suspenseOverlay.classList.add('show');
+        finalizeWinner(drawState);
+        return;
+      }
+
+      drawBtn.disabled = true;
+      turboMode = true;
+      canvas.classList.add('turbo');
+      playWhoosh();
+
+      const totalSteps = isFinal ? 18 : 13;
+      const poolSnapshot = [...balls];
+
+      const startShuffle = setTimeout(() => {
+        if (drawState.finished) return;
+        suspenseOverlay.classList.add('show');
+        suspenseTag.textContent = isFinal
+          ? `🔥 운명의 마지막 ${order}번째 자리!`
+          : `${order}번째 주인공 추첨 중...`;
+        suspenseHint.textContent = '클릭 또는 Space로 즉시 공개';
+
+        let elapsed = 0;
+        for (let step = 0; step < totalSteps; step++) {
+          const progress = step / totalSteps;
+          const interval = Math.round(55 + Math.pow(progress, 2.1) * 195);
+          elapsed += interval;
+
+          const t = setTimeout(() => {
+            if (drawState.finished) return;
+            const fake = poolSnapshot[Math.floor(Math.random() * poolSnapshot.length)];
+            suspenseBall.textContent = fake.num;
+            suspenseBall.style.background = `radial-gradient(circle at 30% 30%, #ffffff, ${getBallSolidColor(fake.num)})`;
+            suspenseName.textContent = isNameMode ? fake.name : `${fake.num}번 공`;
+            playTick(420 + progress * 320);
+          }, elapsed);
+          drawState.timeouts.push(t);
+        }
+
+        const revealTimer = setTimeout(() => {
+          finalizeWinner(drawState);
+        }, elapsed + 260);
+        drawState.timeouts.push(revealTimer);
+      }, 550);
+
+      drawState.timeouts.push(startShuffle);
+    }
+
+    function renderResults() {
+      const target = parseInt(targetInput.value, 10) || 33;
+      const isNameMode = parseNames(rosterTextarea.value).length > 0;
+      countBadge.textContent = `${pickedList.length} / ${target}명 완료`;
+
+      if (pickedList.length === 0) {
+        resultList.innerHTML = '<div class="empty-msg">아직 뽑힌 참가자가 없습니다.</div>';
+        return;
+      }
+
+      resultList.innerHTML = pickedList.map((item, idx) => {
+        const isLatest = idx === pickedList.length - 1;
+        const isFinalSlot = idx + 1 === target;
+        return `
+          <div class="result-item ${isLatest ? 'latest' : ''} ${isFinalSlot ? 'final-slot' : ''}">
+            <div class="result-left">
+              <span class="order-badge">${idx + 1}번${isFinalSlot ? '★' : ''}</span>
+              <div>
+                <div class="result-name">${escapeHtml(item.name)}</div>
+                ${isNameMode ? `<div class="result-sub">${item.num}번 공</div>` : ''}
+              </div>
+            </div>
+            <div class="mini-ball" style="background:${getBallSolidColor(item.num)}">${item.num}</div>
+          </div>
+        `;
+      }).join('');
+
+      resultList.scrollTop = resultList.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function stopAuto() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        autoBtn.textContent = '자동 연속 추첨';
+      }
+    }
+
+    drawBtn.addEventListener('click', startDrawSequence);
+    suspenseOverlay.addEventListener('click', () => {
+      if (activeDraw && !activeDraw.finished) finalizeWinner(activeDraw);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement !== rosterTextarea && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        if (!drawBtn.disabled || (activeDraw && !activeDraw.finished)) {
+          startDrawSequence();
+        }
+      }
+    });
+
+    autoBtn.addEventListener('click', () => {
+      if (autoTimer) {
+        stopAuto();
+        return;
+      }
+      if (activeDraw && !activeDraw.finished) finalizeWinner(activeDraw);
+      autoBtn.textContent = '자동 추첨 중지';
+      startDrawSequence();
+      autoTimer = setInterval(startDrawSequence, 700);
+    });
+
+    soundToggleBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundToggleBtn.textContent = soundOn ? '🔊 사운드 ON' : '🔇 사운드 OFF';
+      soundToggleBtn.classList.toggle('active', soundOn);
+    });
+
+    tensionToggleBtn.addEventListener('click', () => {
+      tensionOn = !tensionOn;
+      tensionToggleBtn.textContent = tensionOn ? '🔥 쫄깃 연출 ON' : '⚡ 즉시 공개 모드';
+      tensionToggleBtn.classList.toggle('active', tensionOn);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      syncParticipantsFromUI({ syncFromNames: false, sourceField: 'headcount' });
+      initDrum();
+    });
+
+    headcountInput.addEventListener('change', () => {
+      syncParticipantsFromUI({ syncFromNames: false, sourceField: 'headcount' });
+      initDrum();
+    });
+
+    totalInput.addEventListener('change', () => {
+      syncParticipantsFromUI({ syncFromNames: false, sourceField: 'total' });
+      initDrum();
+    });
+
+    targetInput.addEventListener('change', initDrum);
+
+    applyRosterBtn.addEventListener('click', () => {
+      syncParticipantsFromUI({ syncFromNames: true });
+      initDrum();
+    });
+
+    numberModeBtn.addEventListener('click', () => {
+      rosterTextarea.value = '';
+      headcountInput.value = 70;
+      totalInput.value = 70;
+      syncParticipantsFromUI({ syncFromNames: false, sourceField: 'headcount' });
+      initDrum();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (pickedList.length === 0) return;
+      const isNameMode = parseNames(rosterTextarea.value).length > 0;
+      const text = pickedList
+        .map((item, i) =>
+          isNameMode
+            ? `${i + 1}번: ${item.name} (${item.num}번 공)`
+            : `${i + 1}번: ${item.num}번 공`
+        )
+        .join('\n');
+
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = '✅ 클립보드에 복사되었습니다!';
+        setTimeout(() => (copyBtn.textContent = orig), 1800);
+      } catch {
+        alert(text);
+      }
+    });
+
+    const savedRoster = localStorage.getItem(STORAGE_KEY);
+    if (savedRoster) {
+      rosterTextarea.value = savedRoster;
+    }
+
+    syncParticipantsFromUI({ syncFromNames: Boolean(savedRoster && parseNames(savedRoster).length > 0) });
+    initDrum();
+    loop();
+  </script>
+</body>
+</html>
