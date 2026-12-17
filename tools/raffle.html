@@ -312,7 +312,7 @@
       margin-top: 12px;
       width: 100%;
       display: flex;
-      gap: 12px;
+      gap: 10px;
       justify-content: center;
       font-size: 0.85rem;
       color: #cbd5e1;
@@ -326,13 +326,23 @@
       padding: 6px 12px;
       border-radius: 8px;
     }
-    .settings-row input {
+    .settings-row input[type="number"] {
       width: 58px;
       background: #1e293b;
       border: 1px solid #475569;
       color: #fff;
       border-radius: 6px;
       padding: 3px 5px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .settings-row input.confetti-ranks-input {
+      width: 96px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #fff;
+      border-radius: 6px;
+      padding: 3px 7px;
       text-align: center;
       font-weight: 700;
     }
@@ -532,6 +542,15 @@
           뽑을 인원
           <input type="number" id="targetInput" value="33" min="1" max="300" />
         </label>
+        <label title="폭죽을 터뜨릴 당첨 순번을 쉼표로 입력하세요. 비워두면 마지막 추첨 인원만 터집니다.">
+          폭죽 순번
+          <input
+            type="text"
+            id="confettiRanksInput"
+            class="confetti-ranks-input"
+            placeholder="예: 1, 10, 33"
+          />
+        </label>
       </div>
     </div>
 
@@ -554,8 +573,8 @@
 
       <p class="helper-text">
         • <strong>총 인원</strong> 수만큼 1번부터 공이 생성되며, 10개 단위로 무지개 색상이 순환합니다.<br />
-        • <strong>화면 녹화</strong>를 누르면 브라우저 공유 창에서 탭/창/화면을 고른 뒤 녹화하고, 다시 누르면 파일로 저장됩니다.<br />
-        • 마지막 추첨 인원은 황금빛 특별 연출과 폭죽이 터집니다!
+        • <strong>폭죽 순번</strong>에 <code>1, 10, 33</code>처럼 입력하면 해당 당첨 순번마다 폭죽이 터집니다(비워두면 마지막 인원만 폭죽).<br />
+        • 마지막 추첨 인원은 황금빛 특별 연출이 적용됩니다.
       </p>
     </div>
 
@@ -596,6 +615,7 @@
 
     const headcountInput = document.getElementById('headcountInput');
     const targetInput = document.getElementById('targetInput');
+    const confettiRanksInput = document.getElementById('confettiRanksInput');
     const rosterTextarea = document.getElementById('rosterTextarea');
     const rosterCountBadge = document.getElementById('rosterCountBadge');
 
@@ -626,7 +646,6 @@
     let swirlDir = 1;
     let activeDraw = null;
 
-    // 화면 녹화 상태
     let mediaRecorder = null;
     let recordedChunks = [];
     let captureStream = null;
@@ -736,6 +755,21 @@
       }
     }
 
+    function parseConfettiRanks(rawText) {
+      return rawText
+        .split(/[\s,]+/)
+        .map(s => parseInt(s.trim(), 10))
+        .filter(n => Number.isInteger(n) && n >= 1);
+    }
+
+    function shouldTriggerConfetti(order, isFinal) {
+      const customRanks = parseConfettiRanks(confettiRanksInput.value);
+      if (customRanks.length > 0) {
+        return customRanks.includes(order);
+      }
+      return isFinal;
+    }
+
     function updateConfetti() {
       cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
       for (let i = confettis.length - 1; i >= 0; i--) {
@@ -817,25 +851,24 @@
         .filter(Boolean);
     }
 
-    // 빨주노초파남보 (10개 단위 순환)
     const RAINBOW_GRADIENTS = [
-      ['#ffffff', '#ef4444'], // 빨강 (1~10)
-      ['#ffffff', '#f97316'], // 주황 (11~20)
-      ['#ffffff', '#facc15'], // 노랑 (21~30)
-      ['#ffffff', '#22c55e'], // 초록 (31~40)
-      ['#ffffff', '#3b82f6'], // 파랑 (41~50)
-      ['#ffffff', '#6366f1'], // 남색 (51~60)
-      ['#ffffff', '#a855f7']  // 보라 (61~70)
+      ['#ffffff', '#ef4444'],
+      ['#ffffff', '#f97316'],
+      ['#ffffff', '#facc15'],
+      ['#ffffff', '#22c55e'],
+      ['#ffffff', '#3b82f6'],
+      ['#ffffff', '#6366f1'],
+      ['#ffffff', '#a855f7']
     ];
 
     const RAINBOW_SOLID_COLORS = [
-      '#fca5a5', // 빨강
-      '#fdba74', // 주황
-      '#fde047', // 노랑
-      '#86efac', // 초록
-      '#93c5fd', // 파랑
-      '#a5b4fc', // 남색
-      '#d8b4fe'  // 보라
+      '#fca5a5',
+      '#fdba74',
+      '#fde047',
+      '#86efac',
+      '#93c5fd',
+      '#a5b4fc',
+      '#d8b4fe'
     ];
 
     function getRainbowIndex(num) {
@@ -1162,7 +1195,9 @@
       suspenseHint.textContent = isFinal ? '모든 추첨이 완료되었습니다!' : '잠시 후 통 화면으로 돌아갑니다';
 
       playWinFanfare(isFinal);
-      if (isFinal) launchConfetti(120);
+      if (shouldTriggerConfetti(order, isFinal)) {
+        launchConfetti(isFinal ? 120 : 90);
+      }
 
       statusLabel.textContent = isFinal ? `🏆 마지막 ${order}번째 당첨!` : `${order}번째 당첨!`;
       statusDesc.textContent = isNameMode ? `${winner.name} (${winner.num}번 공)` : `${winner.num}번 공`;
@@ -1231,7 +1266,7 @@
       canvas.classList.add('turbo');
       playWhoosh();
 
-      const totalSteps = isFinal ? 30 : 20;
+      const totalSteps = isFinal ? 14 : 10;
       const poolSnapshot = [...balls];
 
       const startShuffle = setTimeout(() => {
@@ -1261,9 +1296,9 @@
 
         const revealTimer = setTimeout(() => {
           finalizeWinner(drawState);
-        }, elapsed + 700);
+        }, elapsed + 560);
         drawState.timeouts.push(revealTimer);
-      }, 1200);
+      }, 1050);
 
       drawState.timeouts.push(startShuffle);
     }
@@ -1314,7 +1349,6 @@
       }
     }
 
-    // 화면 녹화 시작 / 중지 및 다운로드
     function cleanupRecordingStream() {
       if (captureStream) {
         captureStream.getTracks().forEach(track => track.stop());
@@ -1380,7 +1414,6 @@
           downloadRecordedVideo(chunksToSave);
         };
 
-        // 브라우저 상단에서 "공유 중지"를 직접 누른 경우 대응
         captureStream.getVideoTracks()[0].addEventListener('ended', () => {
           if (mediaRecorder && mediaRecorder.state !== 'inactive') {
             mediaRecorder.stop();
